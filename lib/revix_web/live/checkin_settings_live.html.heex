@@ -1,0 +1,32 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
+  <div class="mx-auto max-w-xl">
+    <.header>
+      {gettext("Checkin")}
+      <:subtitle>
+        {gettext("Configure how the new checkin page behaves.")}
+      </:subtitle>
+    </.header>
+
+    <.form for={@form} as={:checkin} id="checkin-settings-form" phx-submit="save">
+      <div class="space-y-6">
+        <.input
+          field={@form[:auto_locate_on_checkin]}
+          type="checkbox"
+          label={gettext("Auto-locate on checkin")}
+        />
+        <p class="text-sm text-base-content/70">
+          {gettext(
+            "When enabled, the new checkin page detects your location automatically when it loads. Nearby places are only searched once you press \"Locate me\"."
+          )}
+        </p>
+
+        <.button type="submit" phx-disable-with={gettext("Saving...")}>{gettext("Save")}</.button>
+      </div>
+    </.form>
+  </div>
+</Layouts.app>

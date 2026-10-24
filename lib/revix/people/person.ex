@@ -26,6 +26,7 @@ defmodule Revix.People.Person do
     field :private_key, Revix.Ecto.EncryptedBinary, redact: true
     field :role, Role, default: :user
     field :notification_schedule, NotificationSchedule, default: :daily
+    field :auto_locate_on_checkin, :boolean, default: false
     field :avatar, Revix.Uploaders.Avatar.Type
 
     timestamps(type: :utc_datetime)
@@ -204,6 +205,11 @@ defmodule Revix.People.Person do
   # Read at runtime so the changesets and the settings form share one limit.
   def display_name_max_length, do: Application.get_env(:revix, :person)[:display_name_max_length]
   def summary_max_length, do: Application.get_env(:revix, :person)[:summary_max_length]
+
+  def checkin_preferences_changeset(person, attrs) do
+    person
+    |> cast(attrs, [:auto_locate_on_checkin])
+  end
 
   def display_name_changeset(person, attrs) do
     person

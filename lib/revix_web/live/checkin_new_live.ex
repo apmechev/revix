@@ -39,6 +39,7 @@ defmodule RevixWeb.CheckinNewLive do
       |> assign(:visibility_options, visibility_options())
       |> assign(:can_create_place, Scope.contributor?(scope))
       |> assign(:can_edit_place_coords, Scope.owner?(scope))
+      |> assign(:auto_locate, scope.person.auto_locate_on_checkin)
       |> assign(:upload_captions, %{})
       |> assign(:upload_order, [])
       |> assign(:show_publish_modal, false)
