@@ -131,6 +131,7 @@ defmodule RevixWeb.Router do
         # Only a tag's author; TagEditLive checks when it mounts.
         live "/tags/:id/edit", TagEditLive, :edit
         live "/settings/notifications", NotificationSettingsLive, :edit
+        live "/settings/checkin", CheckinSettingsLive, :edit
       end
     end
 
