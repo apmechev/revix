@@ -102,6 +102,7 @@ defmodule RevixWeb.Layouts do
                 <span class="text-accent">{gettext("Settings")}</span>
                 <ul>
                   <li><.link href={~p"/people/settings"}>{gettext("Profile")}</.link></li>
+                  <li><.link href={~p"/settings/checkin"}>{gettext("Checkin")}</.link></li>
                   <li>
                     <.link href={~p"/settings/notifications"}>{gettext("Notifications")}</.link>
                   </li>
