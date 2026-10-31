@@ -54,10 +54,11 @@ defmodule Revix.Entries do
     |> Repo.all()
   end
 
-  def get_local_posts_for_place(%Place{} = place) do
+  def get_local_posts_for_place(%Place{} = place, opts \\ []) do
     Entry
     |> local_posts()
     |> published_posts()
+    |> visible_posts(Keyword.get(opts, :scope))
     |> join(:inner, [e], ep in Revix.EntryPlaces.EntryPlace, on: ep.entry_uri == e.uri)
     |> where([e, ep], ep.place_uri == ^place.uri)
     |> order_by_published()
@@ -168,6 +169,7 @@ defmodule Revix.Entries do
     Entry
     |> local_posts()
     |> published_posts()
+    |> visible_posts(Keyword.get(opts, :scope))
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()
     |> maybe_limit(limit)
@@ -180,6 +182,7 @@ defmodule Revix.Entries do
     |> local_posts()
     |> published_posts()
     |> where([e], e.author_uri == ^person.uri)
+    |> visible_posts(Keyword.get(opts, :scope))
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()
     |> maybe_limit(limit)
@@ -209,13 +212,13 @@ defmodule Revix.Entries do
     |> Repo.all()
   end
 
-  def get_local_post(id) do
+  def get_local_post(id, scope \\ nil) do
     Entry
     |> local_posts()
     |> where([e], e.id == ^id)
     |> with_post_preloads()
     |> Repo.one()
-    |> entry_ok_or_not_found()
+    |> entry_visible_or_not_found(scope)
   rescue
     Ecto.Query.CastError -> {:error, :not_found}
   end
@@ -470,6 +473,327 @@ defmodule Revix.Entries do
 
   def subscribe_to_feed do
     Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+  end
+
+  def get_recent_comments_for_person(%Person{} = person, opts \\ []) do
+    Entry
+    |> local_comments()
+    |> where([e], e.author_uri == ^person.uri)
+    |> order_by_published()
+    |> maybe_limit(Keyword.get(opts, :limit, 50))
+    |> with_comment_preloads()
+    |> Repo.all()
+  end
+
+  def get_recent_comments_for_feed(limit \\ 50, opts \\ []) do
+    include_replies = Keyword.get(opts, :include_replies, false)
+
+    Entry
+    |> local_comments()
+    |> maybe_exclude_replies(include_replies)
+    |> maybe_before_published(Keyword.get(opts, :before))
+    |> order_by_published()
+    |> maybe_limit(limit)
+    |> with_comment_preloads()
+    |> Repo.all()
+  end
+
+  def get_recent_comments_for_person_feed(%Person{} = person, limit \\ 50, opts \\ []) do
+    include_replies = Keyword.get(opts, :include_replies, false)
+
+    Entry
+    |> local_comments()
+    |> where([e], e.author_uri == ^person.uri)
+    |> maybe_exclude_replies(include_replies)
+    |> maybe_before_published(Keyword.get(opts, :before))
+    |> order_by_published()
+    |> maybe_limit(limit)
+    |> with_comment_preloads()
+    |> Repo.all()
+  end
+
+  defp maybe_exclude_replies(query, true), do: query
+
+  defp maybe_exclude_replies(query, false) do
+    join(query, :left, [e], parent in Entry, on: parent.uri == e.in_reply_to_uri)
+    |> where([e, parent], is_nil(parent.id) or parent.type != :note)
+  end
+
+  @doc """
+  Backfills the timezone and local datetimes for checkins within a given radius
+  whose timezone is currently "Etc/UTC". Intended for one-off admin use from IEx.
+
+  Source can be a `%Place{}` (uses its coordinates) or a `{lat, lon}` tuple.
+  Radius defaults to 20,000 metres (20 km).
+
+  Returns `{:ok, updated_count}` or `{:error, :invalid_timezone}`.
+
+  ## Examples
+
+      iex> Revix.Entries.backfill_timezone(place, "America/New_York")
+      {:ok, 5}
+
+      iex> Revix.Entries.backfill_timezone({40.7128, -74.0060}, "America/New_York", radius: 10_000)
+      {:ok, 3}
+  """
+  def backfill_timezone(source, timezone, opts \\ []) do
+    if timezone not in Tzdata.zone_list() do
+      {:error, :invalid_timezone}
+    else
+      radius = Keyword.get(opts, :radius, 20_000)
+      center = resolve_center(source)
+
+      entries =
+        Repo.all(
+          from e in Entry,
+            join: p in Place,
+            on: e.place_uri == p.uri,
+            where: e.type == :checkin,
+            where: e.origin == :local,
+            where: e.starts_tz == "Etc/UTC",
+            where: st_dwithin_in_meters(p.coordinates, ^center, ^radius)
+        )
+
+      Repo.transaction(fn ->
+        Enum.reduce(entries, 0, fn entry, count ->
+          fields = backfill_fields(entry, timezone)
+          entry |> Ecto.Changeset.change(fields) |> Repo.update!()
+          count + 1
+        end)
+      end)
+    end
+  end
+
+  defp resolve_center(%Place{coordinates: coords}), do: coords
+
+  defp resolve_center({lat, lon}),
+    do: %Geo.Point{coordinates: {lon, lat}, srid: 4326}
+
+  defp backfill_fields(entry, timezone) do
+    %{starts_tz: timezone, published_tz: timezone}
+    |> maybe_put_starts_local(entry, timezone)
+    |> maybe_put_published_local(entry, timezone)
+    |> maybe_put_ends_local(entry, timezone)
+  end
+
+  defp maybe_put_starts_local(fields, %{starts_at_utc: nil}, _tz), do: fields
+
+  defp maybe_put_starts_local(fields, entry, tz) do
+    Map.put(
+      fields,
+      :starts_at_local,
+      entry.starts_at_utc |> DateTime.shift_zone!(tz) |> DateTime.to_naive()
+    )
+  end
+
+  defp maybe_put_published_local(fields, %{published_at_utc: nil}, _tz), do: fields
+
+  defp maybe_put_published_local(fields, entry, tz) do
+    Map.put(
+      fields,
+      :published_at_local,
+      entry.published_at_utc |> DateTime.shift_zone!(tz) |> DateTime.to_naive()
+    )
+  end
+
+  defp maybe_put_ends_local(fields, %{ends_at_utc: nil}, _tz), do: fields
+
+  defp maybe_put_ends_local(fields, entry, tz) do
+    fields
+    |> Map.put(
+      :ends_at_local,
+      entry.ends_at_utc |> DateTime.shift_zone!(tz) |> DateTime.to_naive()
+    )
+    |> Map.put(:ends_tz, tz)
+  end
+
+  defp maybe_limit(query, limit) when is_integer(limit), do: limit(query, ^limit)
+
+  defp maybe_limit(query, _limit), do: query
+
+  defp maybe_before_recency(query, %DateTime{} = before),
+    do: where(query, [e], e.starts_at_utc < ^before)
+
+  defp maybe_before_recency(query, _before), do: query
+
+  defp maybe_before_published(query, %DateTime{} = before),
+    do: where(query, [e], e.published_at_utc < ^before)
+
+  defp maybe_before_published(query, _before), do: query
+
+  defp local_checkins(query) do
+    where(query, [e], e.origin == :local and e.type == :checkin)
+  end
+
+  defp local_comments(query) do
+    where(query, [e], e.type == :note and e.origin == :local and is_nil(e.tombstoned_at))
+  end
+
+  defp local_posts(query) do
+    where(query, [e], e.origin == :local and e.type == :post)
+  end
+
+  defp published_posts(query) do
+    where(query, [e], not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at))
+  end
+
+  defp published_checkins(query) do
+    where(query, [e], not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at))
+  end
+
+  @doc """
+  Returns whether `entry` is visible to `scope` (`nil` means an anonymous
+  visitor).
+
+  - `:public` — everyone
+  - `:instance` — any signed-in local user
+  - `:followers` — the author and their accepted followers
+  - `:private` — the author only
+
+  Drafts (no `published_at_utc`) are handled separately by callers and are
+  never visible to anyone but the author.
+  """
+  def visible_to?(%Entry{visibility: :public}, _scope), do: true
+
+  def visible_to?(%Entry{author_uri: author_uri}, %{person: %{uri: uri}})
+      when uri == author_uri,
+      do: true
+
+  def visible_to?(%Entry{visibility: :instance}, scope) when not is_nil(scope), do: true
+
+  def visible_to?(%Entry{visibility: :followers, author_uri: author_uri}, %{
+        person: %{uri: uri}
+      }),
+      do: Revix.Follows.follower_of?(uri, author_uri)
+
+  def visible_to?(%Entry{}, _scope), do: false
+
+  # Filters a post query to what `scope` may see. List queries calling this
+  # must already restrict to published, non-tombstoned posts.
+  defp visible_posts(query, %{person: %{uri: viewer_uri}}) do
+    accepted_followings =
+      from f in Revix.Follows.Follow,
+        where:
+          f.follower_uri == ^viewer_uri and is_nil(f.unfollowed_at) and
+            not is_nil(f.accepted_at),
+        select: f.following_uri
+
+    where(
+      query,
+      [e],
+      e.visibility == :public or e.visibility == :instance or e.author_uri == ^viewer_uri or
+        (e.visibility == :followers and e.author_uri in subquery(accepted_followings))
+    )
+  end
+
+  defp visible_posts(query, _scope) do
+    where(query, [e], e.visibility == :public)
+  end
+
+  defp entry_visible_or_not_found(%Entry{} = entry, scope) do
+    if visible_to?(entry, scope) and
+         (not is_nil(entry.published_at_utc) or scope_author?(scope, entry)) do
+      {:ok, entry}
+    else
+      {:error, :not_found}
+    end
+  end
+
+  defp entry_visible_or_not_found(nil, _scope), do: {:error, :not_found}
+
+  defp scope_author?(%{person: %{uri: uri}}, %Entry{author_uri: author_uri}),
+    do: uri == author_uri
+
+  defp scope_author?(_scope, _entry), do: false
+
+  defp draft_posts(query), do: where(query, [e], is_nil(e.published_at_utc))
+
+  defp order_by_recency(query) do
+    order_by(query, [e], desc: e.starts_at_utc)
+  end
+
+  defp order_by_published(query) do
+    order_by(query, [e], desc: e.published_at_utc)
+  end
+
+  defp with_checkin_preloads(query) do
+    preloads = [
+      :author,
+      :place,
+      companions: [:person],
+      entry_images: ordered_entry_images_query()
+    ]
+
+    preload(query, ^preloads)
+  end
+
+  defp with_comment_preloads(query) do
+    preload(query, [:author, in_reply_to: [:author, :place, in_reply_to: [:author, :place]]])
+  end
+
+  defp with_post_preloads(query) do
+    preloads = [
+      :author,
+      companions: [:person],
+      entry_places: [:place],
+      entry_images: ordered_entry_images_query()
+    ]
+
+    preload(query, ^preloads)
+  end
+
+  defp ordered_entry_images_query do
+    from(ei in EntryImage, order_by: [asc: ei.position], preload: [image: :dimensions])
+  end
+
+  def checkin_display_content(%{content: content, content_html: html} = checkin)
+      when is_binary(content) and content != "" do
+    if String.trim(content) != "",
+      do: html || content,
+      else: checkin_display_content(%{checkin | content: nil})
+  end
+
+  def checkin_display_content(checkin) do
+    place =
+      get_in(checkin, [Access.key(:place), Access.key(:name)]) ||
+        Map.get(checkin, :name) ||
+        "somewhere"
+
+    checkin_place_time_string(place, checkin_time_string(checkin))
+  end
+
+  defp checkin_time_string(%{starts_at_local: local, starts_tz: tz})
+       when not is_nil(local) and not is_nil(tz) do
+    formatted_time = local |> DateTime.from_naive!(tz) |> Calendar.strftime("%H:%M %Z")
+    "#{Calendar.strftime(local, "%Y-%m-%d")} #{formatted_time}"
+  end
+
+  defp checkin_time_string(%{starts_at_utc: utc}) when not is_nil(utc) do
+    Calendar.strftime(utc, "%Y-%m-%d %H:%M UTC")
+  end
+
+  defp checkin_time_string(_), do: nil
+
+  defp checkin_place_time_string(place, nil), do: "Checked into #{place}."
+  defp checkin_place_time_string(place, time), do: "Checked into #{place} #{time}."
+
+  defp entry_ok_or_not_found(%Entry{} = entry), do: {:ok, entry}
+
+  defp entry_ok_or_not_found(nil), do: {:error, :not_found}
+
+  # Single chokepoint for outbound federation delivery. Every publish path lands
+  # here exactly once (LiveView flows call it after their transaction commits via
+  # `enqueue_delivery/2`; simpler flows via `maybe_enqueue_create/3`), so the
+  # subscriber-notification trigger lives here too.
+  # Private posts are never federated nor announced to subscribers.
+  defp enqueue_deliver_entry(%Entry{type: :post, visibility: :private}, _type), do: :ok
+
+  defp enqueue_deliver_entry(entry, type) do
+    %{"entry_id" => entry.id, "activity_type" => type}
+    |> Revix.Workers.DeliverEntryWorker.new()
+    |> Oban.insert()
+
+    maybe_notify_subscribers(entry, type)
   end
 
   def enqueue_delivery(%Entry{} = entry, type), do: enqueue_deliver_entry(entry, type)
