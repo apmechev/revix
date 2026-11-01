@@ -11,7 +11,7 @@ defmodule RevixWeb.CheckinController do
   action_fallback RevixWeb.FallbackController
 
   def index(conn, _) do
-    checkins = Entries.get_local_checkins()
+    checkins = Entries.get_local_checkins(scope: conn.assigns[:current_scope])
     index_by_format(conn, checkins, get_format(conn))
   end
 
@@ -51,10 +51,13 @@ defmodule RevixWeb.CheckinController do
   end
 
   def show(conn, %{"id" => id} = params) do
-    with {:ok, checkin} <- Entries.get_local_checkin(id),
-         :ok <- Entries.authorize_view(checkin, conn.assigns.current_scope) do
+    # The federation pipeline has no current_scope, so anonymous fetchers of
+    # the activity format only ever see public checkins.
+    scope = conn.assigns[:current_scope]
+
+    with {:ok, checkin} <- Entries.get_local_checkin(id, scope) do
       nearby = Places.get_local_places_near(checkin.place)
-      checkins = Entries.get_local_checkins_for_place(checkin.place)
+      checkins = Entries.get_local_checkins_for_place(checkin.place, scope: scope)
       other_checkins = Enum.reject(checkins, &(&1.id == checkin.id))
 
       show_by_format(
@@ -113,8 +116,37 @@ defmodule RevixWeb.CheckinController do
   end
 
   # Owner-only: the router's :require_owner pipeline guards this action.
-  def retransform_images(conn, %{"id" => id}),
-    do: retransform_entry_images(conn, Entries.get_local_checkin(id), :checkin)
+  def retransform_images(conn, %{"id" => id}) do
+    scope = conn.assigns.current_scope
+
+    if scope && scope.role == :owner do
+      do_retransform_images(conn, Entries.get_local_checkin(id, scope))
+    else
+      conn
+      |> put_flash(:error, "Not authorized.")
+      |> redirect(to: ~p"/")
+    end
+  end
+
+  defp do_retransform_images(conn, {:ok, %{tombstoned_at: ts}}) when not is_nil(ts) do
+    conn
+    |> put_flash(:error, "Checkin has been deleted.")
+    |> redirect(to: ~p"/checkins")
+  end
+
+  defp do_retransform_images(conn, {:ok, checkin}) do
+    Media.retransform_images_for_entry(checkin.id)
+
+    conn
+    |> put_flash(:info, "Photos re-transformed.")
+    |> redirect(to: ~p"/checkins/#{checkin.id}")
+  end
+
+  defp do_retransform_images(conn, {:error, _}) do
+    conn
+    |> put_flash(:error, "Checkin not found.")
+    |> redirect(to: ~p"/checkins")
+  end
 
   defp show_geo_features(place, nearby) do
     [
