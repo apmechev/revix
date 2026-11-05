@@ -47,6 +47,15 @@ if update_push_max_age_days = System.get_env("UPDATE_PUSH_MAX_AGE_DAYS") do
     update_push_max_age_days: String.to_integer(update_push_max_age_days)
 end
 
+if s3_endpoint = System.get_env("S3_ENDPOINT") do
+  endpoint = URI.parse(s3_endpoint)
+
+  config :ex_aws, :s3,
+    host: endpoint.host,
+    scheme: "#{endpoint.scheme}://",
+    port: endpoint.port
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||
