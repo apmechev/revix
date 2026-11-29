@@ -176,6 +176,8 @@ defmodule RevixWeb.PersonFeedLive do
   @impl true
   def handle_info(_msg, socket), do: {:noreply, socket}
 
+  defp show_comment?(_comment, _scope), do: true
+
   defp prepend_activity(socket, activity) do
     new_activities =
       [activity | socket.assigns.activities]
