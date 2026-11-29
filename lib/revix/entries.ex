@@ -544,21 +544,6 @@ defmodule Revix.Entries do
 
   defp scope_author?(_scope, _entry), do: false
 
-  # Single chokepoint for outbound federation delivery. Every publish path lands
-  # here exactly once (LiveView flows call it after their transaction commits via
-  # `enqueue_delivery/2`; simpler flows via `maybe_enqueue_create/3`), so the
-  # subscriber-notification trigger lives here too.
-  # Private entries are never federated nor announced to subscribers.
-  defp enqueue_deliver_entry(%Entry{visibility: :private}, _type), do: :ok
-
-  defp enqueue_deliver_entry(entry, type) do
-    %{"entry_id" => entry.id, "activity_type" => type}
-    |> Revix.Workers.DeliverEntryWorker.new()
-    |> Oban.insert()
-
-    maybe_notify_subscribers(entry, type)
-  end
-
   def enqueue_delivery(%Entry{} = entry, type), do: enqueue_deliver_entry(entry, type)
 
   defp maybe_enqueue_delivery({:ok, entry} = result, type, opts) do
