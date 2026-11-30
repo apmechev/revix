@@ -16,6 +16,35 @@ defmodule Revix.Overpass do
     end
   end
 
+  @doc """
+  Searches named OSM elements near the given coordinates by name substring,
+  case-insensitive. Unlike `search_nearby/3` there is deliberately no tag
+  filter, so named places that are not tagged as amenity/tourism/etc. (named
+  buildings, offices, natural features, ...) are found too.
+  """
+  def search_by_name(lat, lon, radius, query)
+      when is_float(lat) and is_float(lon) and is_number(radius) and is_binary(query) do
+    with {:ok, body} <- post_query(:search_by_name, build_name_query(lat, lon, radius, query)) do
+      {:ok, parse_elements(body, lat, lon)}
+    end
+  end
+
+  defp build_name_query(lat, lon, radius, query) do
+    """
+    #{query_settings(:search_by_name)}
+    nwr[name~"#{escape_name_query(query)}",i](around:#{radius},#{lat},#{lon});
+    out tags center;
+    """
+  end
+
+  # Drop characters that would break out of the Overpass string literal, then
+  # escape regex metacharacters so the query matches literally.
+  defp escape_name_query(query) do
+    query
+    |> String.replace(~r/["\\]/, "")
+    |> Regex.escape()
+  end
+
   defp build_query(lat, lon, radius) do
     """
     #{query_settings(:search_nearby)}
@@ -53,6 +82,7 @@ defmodule Revix.Overpass do
   end
 
   defp limits(:search_nearby), do: @search_limits
+  defp limits(:search_by_name), do: @search_limits
   defp limits({:fetch, _osm_type, _osm_id}), do: @fetch_limits
 
   defp query_settings(kind) do

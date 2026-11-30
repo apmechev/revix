@@ -29,6 +29,9 @@ defmodule RevixWeb.CheckinNewLive do
       |> assign(:place_list_open, true)
       |> assign(:selected_place, nil)
       |> assign(:place_mode, :none)
+      |> assign(:place_coords, nil)
+      |> assign(:nearby_results, [])
+      |> assign(:place_query, "")
       |> assign(:companions, [])
       |> assign(:companion_query, "")
       |> assign(:companion_results, [])
@@ -82,7 +85,47 @@ defmodule RevixWeb.CheckinNewLive do
      |> assign(:place_loading, true)
      |> assign(:place_task_ref, task.ref)
      |> assign(:place_list_open, true)
+     |> assign(:place_coords, %{lat: lat, lon: lon})
      |> assign(:place_changeset, place_changeset)}
+  end
+
+  # Name search, available once a location is known. Unlike the nearby query,
+  # this matches any named OSM element — not just amenity/tourism/etc. — so
+  # places without those tags can still be checked in to. Clearing the query
+  # restores the nearby results.
+  def handle_event("search_places", %{"query" => query}, socket) do
+    query = String.trim(query)
+
+    if query == "" do
+      {:noreply,
+       socket
+       |> assign(:place_query, "")
+       |> assign(:place_results, socket.assigns.nearby_results)
+       |> assign(:place_search_error, false)}
+    else
+      case socket.assigns.place_coords do
+        nil ->
+          {:noreply, assign(socket, :place_query, query)}
+
+        %{lat: lat, lon: lon} ->
+          db_results = Places.search_nearby_db_by_name(lat, lon, query)
+
+          task =
+            Task.async(fn ->
+              {:osm_name_results, Places.search_nearby_osm_by_name(lat, lon, query), db_results,
+               query}
+            end)
+
+          {:noreply,
+           socket
+           |> assign(:place_query, query)
+           |> assign(:place_results, db_results)
+           |> assign(:place_loading, true)
+           |> assign(:place_task_ref, task.ref)
+           |> assign(:place_search_error, false)
+           |> assign(:place_list_open, true)}
+      end
+    end
   end
 
   def handle_event("set_defaults", %{"local_datetime" => dt, "timezone" => tz}, socket) do
@@ -280,31 +323,47 @@ defmodule RevixWeb.CheckinNewLive do
 
       socket =
         socket
-        |> assign(:place_results, merged)
+        |> assign(:nearby_results, merged)
         |> assign(:place_loading, false)
         |> assign(:place_search_error, search_error)
         |> assign(:place_task_ref, nil)
 
+      # While a name search is active, its results stay on screen.
       socket =
-        if socket.assigns.place_mode == :selected do
-          selected = socket.assigns.selected_place
+        if socket.assigns.place_query == "" do
+          socket
+          |> assign(:place_results, merged)
+          |> maybe_reset_selection(db_results, osm_results)
+        else
+          socket
+        end
 
-          still_valid =
-            case selected.source do
-              :db ->
-                Enum.any?(db_results, &(&1.id == selected.id))
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
 
-              :osm ->
-                Enum.any?(osm_results, fn r ->
-                  r.osm_type == selected.osm_type && r.osm_id == selected.osm_id
-                end)
-            end
+  def handle_info({ref, {:osm_name_results, osm_result, db_results, query}}, socket)
+      when is_reference(ref) do
+    if socket.assigns.place_task_ref == ref do
+      Process.demonitor(ref, [:flush])
+      {osm_results, search_error} = osm_results_and_error(osm_result)
 
-          if still_valid do
-            socket
-          else
-            assign(socket, place_mode: :none, selected_place: nil, place_list_open: true)
-          end
+      socket =
+        socket
+        |> assign(:place_loading, false)
+        |> assign(:place_search_error, search_error)
+        |> assign(:place_task_ref, nil)
+
+      # Ignore stale results if the query changed again while in flight.
+      socket =
+        if socket.assigns.place_query == query do
+          merged = Places.merge_place_results(db_results, osm_results)
+
+          socket
+          |> assign(:place_results, merged)
+          |> maybe_reset_selection(db_results, osm_results)
         else
           socket
         end
@@ -327,6 +386,31 @@ defmodule RevixWeb.CheckinNewLive do
       {:noreply, socket}
     end
   end
+
+  defp maybe_reset_selection(
+         %{assigns: %{place_mode: :selected, selected_place: selected}} = socket,
+         db_results,
+         osm_results
+       ) do
+    still_valid =
+      case selected.source do
+        :db ->
+          Enum.any?(db_results, &(&1.id == selected.id))
+
+        :osm ->
+          Enum.any?(osm_results, fn r ->
+            r.osm_type == selected.osm_type && r.osm_id == selected.osm_id
+          end)
+      end
+
+    if still_valid do
+      socket
+    else
+      assign(socket, place_mode: :none, selected_place: nil, place_list_open: true)
+    end
+  end
+
+  defp maybe_reset_selection(socket, _db_results, _osm_results), do: socket
 
   defp osm_results_and_error({:ok, results}), do: {results, false}
   defp osm_results_and_error({:error, _reason}), do: {[], true}
