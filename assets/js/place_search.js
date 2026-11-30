@@ -51,7 +51,7 @@ export function createPlaceSearchHook() {
             onSuccess(locatedCoords)
           },
           (err) => {
-            fail(locationErrorMessage(err))
+            locateStatus.textContent = `Error: ${err.message}`
             if (onError) onError(err)
           },
           {enableHighAccuracy: true, timeout: 15000}
