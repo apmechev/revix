@@ -470,6 +470,158 @@ defmodule RevixWeb.CheckinNewLiveTest do
     end
   end
 
+  # ── place name search ────────────────────────────────────────────────────────
+
+  describe "place name search" do
+    setup :register_and_log_in_person
+
+    test "search input appears only after locate", %{conn: conn} do
+      Req.Test.stub(:overpass, fn conn -> Req.Test.json(conn, %{"elements" => []}) end)
+
+      {:ok, view, html} = live(conn, ~p"/checkins/new")
+      refute html =~ "place-name-search"
+
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 40.0, lon: -105.0, accuracy: 100.0})
+      html = wait_for_place_search(view)
+      assert html =~ "place-name-search"
+    end
+
+    test "name search finds OSM places without amenity tags and replaces the nearby list",
+         %{conn: conn} do
+      Req.Test.stub(:overpass, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        query = URI.decode_query(raw)["data"]
+
+        if query =~ "name~" do
+          assert query =~ "town"
+          refute query =~ "amenity"
+
+          Req.Test.json(conn, %{
+            "elements" => [
+              %{
+                "type" => "way",
+                "id" => 900,
+                "center" => %{"lat" => 40.002, "lon" => -105.002},
+                "tags" => %{"name" => "Town Hall", "building" => "civic"}
+              }
+            ]
+          })
+        else
+          Req.Test.json(conn, %{
+            "elements" => [
+              %{
+                "type" => "node",
+                "id" => 42,
+                "lat" => 40.001,
+                "lon" => -105.001,
+                "tags" => %{"name" => "Test OSM Cafe", "amenity" => "cafe"}
+              }
+            ]
+          })
+        end
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 40.0, lon: -105.0, accuracy: 100.0})
+      html = wait_for_place_search(view)
+      assert html =~ "Test OSM Cafe"
+
+      render_hook(view, "search_places", %{"query" => "town hall"})
+      html = wait_for_place_search(view)
+      assert html =~ "Town Hall"
+      assert html =~ "Matching"
+      refute html =~ "Test OSM Cafe"
+    end
+
+    test "name search filters the local DB results by name", %{conn: conn} do
+      place_fixture(%{
+        name: "Town Hall Annex",
+        coordinates: %Geo.Point{coordinates: {-105.0, 40.0}, srid: 4326}
+      })
+
+      place_fixture(%{
+        name: "Corner Cafe",
+        coordinates: %Geo.Point{coordinates: {-105.0, 40.0}, srid: 4326}
+      })
+
+      Req.Test.stub(:overpass, fn conn -> Req.Test.json(conn, %{"elements" => []}) end)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 40.0, lon: -105.0, accuracy: 100.0})
+      html = wait_for_place_search(view)
+      assert html =~ "Corner Cafe"
+      assert html =~ "Town Hall Annex"
+
+      render_hook(view, "search_places", %{"query" => "town hall"})
+      html = wait_for_place_search(view)
+      assert html =~ "Town Hall Annex"
+      refute html =~ "Corner Cafe"
+    end
+
+    test "clearing the query restores the nearby results", %{conn: conn} do
+      place_fixture(%{
+        name: "Corner Cafe",
+        coordinates: %Geo.Point{coordinates: {-105.0, 40.0}, srid: 4326}
+      })
+
+      Req.Test.stub(:overpass, fn conn -> Req.Test.json(conn, %{"elements" => []}) end)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 40.0, lon: -105.0, accuracy: 100.0})
+      html = wait_for_place_search(view)
+      assert html =~ "Corner Cafe"
+
+      render_hook(view, "search_places", %{"query" => "zzz"})
+      html = wait_for_place_search(view)
+      assert html =~ "No places match"
+      refute html =~ "Corner Cafe"
+
+      html = render_hook(view, "search_places", %{"query" => ""})
+      assert html =~ "Corner Cafe"
+      assert html =~ "Nearby Places"
+    end
+
+    test "selection is cleared when the name search no longer contains the selected place",
+         %{conn: conn} do
+      Req.Test.stub(:overpass, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        query = URI.decode_query(raw)["data"]
+
+        if query =~ "name~" do
+          Req.Test.json(conn, %{"elements" => []})
+        else
+          Req.Test.json(conn, %{
+            "elements" => [
+              %{
+                "type" => "node",
+                "id" => 42,
+                "lat" => 40.001,
+                "lon" => -105.001,
+                "tags" => %{"name" => "Test OSM Cafe", "amenity" => "cafe"}
+              }
+            ]
+          })
+        end
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 40.0, lon: -105.0, accuracy: 100.0})
+      wait_for_place_search(view)
+
+      html = render_click(view, "select_place", %{"index" => "0"})
+      assert html =~ "Selected:"
+
+      render_hook(view, "search_places", %{"query" => "zzz"})
+      html = wait_for_place_search(view)
+      refute html =~ "Selected:"
+    end
+  end
+
   # ── set_defaults event ───────────────────────────────────────────────────────
 
   describe "set_defaults event" do

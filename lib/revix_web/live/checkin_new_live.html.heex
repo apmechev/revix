@@ -45,14 +45,30 @@
             </.sentence>
           </p>
 
+          <%!-- Name search — available once a location is known. Matches any
+          named OSM element, not just amenity/tourism/etc.-tagged ones. --%>
+          <div :if={@place_searched} class="mb-4">
+            <.input
+              type="search"
+              id="place-name-search"
+              name="query"
+              label={gettext("Search places by name")}
+              value={@place_query}
+              phx-change="search_places"
+              phx-debounce="500"
+              placeholder={gettext("Search by place Name")}
+            />
+          </div>
+
           <%!-- Loading spinner while OSM results are being fetched --%>
           <div
             :if={@place_loading}
             class="mb-4 flex items-center gap-2 text-sm text-base-content/70"
           >
-            <span class="loading loading-spinner loading-sm"></span> {gettext(
-              "Searching for nearby places…"
-            )}
+            <span class="loading loading-spinner loading-sm"></span>
+            {if @place_query == "",
+              do: gettext("Searching for nearby places…"),
+              else: gettext("Searching by name…")}
           </div>
 
           <%!-- OSM search failed — distinct from a successful empty search --%>
@@ -79,7 +95,11 @@
             id="place-search-empty"
             class="mb-4 text-sm text-base-content/70"
           >
-            {gettext("No places found nearby.")}
+            <%= if @place_query == "" do %>
+              {gettext("No places found nearby.")}
+            <% else %>
+              {gettext("No places match “%{query}”.", query: @place_query)}
+            <% end %>
             <%= if @can_create_place do %>
               {gettext("Add it below.")}
             <% else %>
@@ -90,7 +110,11 @@
           <%!-- Place search results --%>
           <div :if={@place_results != []} class="mb-4">
             <div class="flex items-center gap-2 mb-1">
-              <h3 class="text-sm font-medium">{gettext("Nearby Places")}</h3>
+              <h3 class="text-sm font-medium">
+                {if @place_query == "",
+                  do: gettext("Nearby Places"),
+                  else: gettext("Matching “%{query}”", query: @place_query)}
+              </h3>
               <button
                 type="button"
                 class="text-base-content/50 hover:text-base-content transition-colors"
