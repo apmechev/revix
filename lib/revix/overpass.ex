@@ -20,7 +20,9 @@ defmodule Revix.Overpass do
   Searches named OSM elements near the given coordinates by name substring,
   case-insensitive. Unlike `search_nearby/3` there is deliberately no tag
   filter, so named places that are not tagged as amenity/tourism/etc. (named
-  buildings, offices, natural features, ...) are found too.
+  buildings, offices, natural features, ...) are found too. The match runs
+  against `name` and every `name:<lang>` tag, so a latin-script query also
+  finds places whose `name` is non-latin but carry e.g. `name:en`.
   """
   def search_by_name(lat, lon, radius, query)
       when is_float(lat) and is_float(lon) and is_number(radius) and is_binary(query) do
@@ -32,7 +34,7 @@ defmodule Revix.Overpass do
   defp build_name_query(lat, lon, radius, query) do
     """
     #{query_settings(:search_by_name)}
-    nwr[name~"#{escape_name_query(query)}",i](around:#{radius},#{lat},#{lon});
+    nwr[~"^name(:.*)?$"~"#{escape_name_query(query)}",i](around:#{radius},#{lat},#{lon});
     out tags center;
     """
   end
