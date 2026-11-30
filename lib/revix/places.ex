@@ -333,36 +333,65 @@ defmodule Revix.Places do
   Use this for an immediate partial result while OSM is fetched async.
   """
   def search_nearby_db(lat, lon, accuracy) when is_float(lat) and is_float(lon) do
-    radius = max(100, round(accuracy)) + 100
+    radius = min(max(100, round(accuracy)) + 100, nearby_max_radius())
+    search_db_within(lat, lon, radius, nil)
+  end
+
+  @doc """
+  Returns local DB places whose name contains `query` (case-insensitive)
+  within the max nearby radius, in the same result shape as
+  `search_nearby_db/3`.
+  """
+  def search_nearby_db_by_name(lat, lon, query)
+      when is_float(lat) and is_float(lon) and is_binary(query) do
+    search_db_within(lat, lon, nearby_max_radius(), "%#{query}%")
+  end
+
+  defp search_db_within(lat, lon, radius, name_pattern) do
     point = %Geo.Point{coordinates: {lon, lat}, srid: 4326}
 
-    db_places =
+    base =
       from(p in Place,
         where: p.origin == :local,
-        where: st_dwithin_in_meters(p.coordinates, ^point, ^radius),
-        order_by: st_distance(p.coordinates, ^point),
-        select: %{
-          place: p,
-          distance: st_distance_in_meters(p.coordinates, ^point)
-        }
+        where: st_dwithin_in_meters(p.coordinates, ^point, ^radius)
       )
-      |> Repo.all()
 
-    Enum.map(db_places, fn %{place: p, distance: d} ->
-      {p_lon, p_lat} = p.coordinates.coordinates
+    base =
+      if name_pattern do
+        from(p in base, where: ilike(p.name, ^name_pattern))
+      else
+        base
+      end
 
-      %{
-        source: :db,
-        id: p.id,
-        name: p.name,
-        preferred_name: nil,
-        lat: p_lat,
-        lon: p_lon,
-        distance: d,
-        osm_type: p.osm_type,
-        osm_id: p.osm_id
+    from(p in base,
+      order_by: st_distance(p.coordinates, ^point),
+      select: %{
+        place: p,
+        distance: st_distance_in_meters(p.coordinates, ^point)
       }
-    end)
+    )
+    |> Repo.all()
+    |> Enum.map(&db_result/1)
+  end
+
+  defp db_result(%{place: p, distance: d}) do
+    {p_lon, p_lat} = p.coordinates.coordinates
+
+    %{
+      source: :db,
+      id: p.id,
+      name: p.name,
+      preferred_name: nil,
+      lat: p_lat,
+      lon: p_lon,
+      distance: d,
+      osm_type: p.osm_type,
+      osm_id: p.osm_id
+    }
+  end
+
+  defp nearby_max_radius do
+    Application.get_env(:revix, :places)[:nearby_max_radius] || 1_000
   end
 
   @doc """
@@ -371,10 +400,21 @@ defmodule Revix.Places do
   HTTP call; `Revix.Overpass` logs the failure cause.
   """
   def search_nearby_osm(lat, lon, accuracy) do
-    max_radius = Application.get_env(:revix, :places)[:nearby_max_radius] || 1_000
-    radius = min(max(100, round(accuracy)) + 100, max_radius)
+    radius = min(max(100, round(accuracy)) + 100, nearby_max_radius())
 
     lat |> Revix.Overpass.search_nearby(lon, radius) |> osm_search_result()
+  end
+
+  @doc """
+  Returns `{:ok, results}` with OSM places whose name contains `query`
+  (case-insensitive) within the max nearby radius — with no tag filter, so
+  named places that are not amenities are included. Or
+  `{:error, :osm_unavailable}` when Overpass fails. Blocks on the Overpass
+  HTTP call; `Revix.Overpass` logs the failure cause.
+  """
+  def search_nearby_osm_by_name(lat, lon, query)
+      when is_float(lat) and is_float(lon) and is_binary(query) do
+    lat |> Revix.Overpass.search_by_name(lon, nearby_max_radius(), query) |> osm_search_result()
   end
 
   defp osm_search_result({:ok, results}), do: {:ok, results}

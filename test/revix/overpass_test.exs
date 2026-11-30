@@ -414,6 +414,64 @@ defmodule Revix.OverpassSearchTest do
     end
   end
 
+  describe "search_by_name/4" do
+    test "matches by name around the point with no tag filters" do
+      stub_capturing_query()
+      Overpass.search_by_name(40.0, -105.0, 1000, "café")
+
+      assert_received {:query, query}
+      assert query =~ ~s{nwr[name~"café",i](around:1000,40.0,-105.0);}
+
+      for tag_filter <- [
+            "amenity",
+            "tourism",
+            "historic",
+            "leisure",
+            "shop",
+            "aeroway",
+            "railway",
+            "highway",
+            "boundary",
+            "is_in("
+          ] do
+        refute query =~ tag_filter
+      end
+    end
+
+    test "strips string-breaking chars and escapes regex metacharacters" do
+      stub_capturing_query()
+      Overpass.search_by_name(40.0, -105.0, 1000, ~s|a"b\c(d).|)
+
+      assert_received {:query, query}
+      [_, rest] = String.split(query, ~s{name~"}, parts: 2)
+      [pattern, _] = String.split(rest, ~s{",i]}, parts: 2)
+      assert pattern == Regex.escape("abc(d).")
+      refute pattern =~ ~s{"}
+    end
+
+    test "parses named elements of any tag, including non-amenity ones" do
+      Req.Test.stub(:overpass, fn conn ->
+        Req.Test.json(conn, %{
+          "elements" => [
+            %{
+              "type" => "way",
+              "id" => 900,
+              "center" => %{"lat" => 40.002, "lon" => -105.002},
+              "tags" => %{"name" => "Town Hall", "building" => "civic"}
+            }
+          ]
+        })
+      end)
+
+      assert {:ok, [result]} = Overpass.search_by_name(40.0, -105.0, 1000, "town hall")
+      assert result.name == "Town Hall"
+      assert result.source == :osm
+      assert result.osm_type == :way
+      assert result.osm_id == 900
+      assert is_float(result.distance)
+    end
+  end
+
   defp stub_capturing_query(body \\ %{"elements" => []}) do
     test_pid = self()
 
