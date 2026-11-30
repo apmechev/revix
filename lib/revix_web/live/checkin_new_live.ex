@@ -32,6 +32,9 @@ defmodule RevixWeb.CheckinNewLive do
       |> assign(:place_list_open, true)
       |> assign(:selected_place, nil)
       |> assign(:place_mode, :none)
+      |> assign(:place_coords, nil)
+      |> assign(:nearby_results, [])
+      |> assign(:place_query, "")
       |> assign(:companions, [])
       |> assign(:companion_query, "")
       |> assign(:companion_results, [])
@@ -77,6 +80,7 @@ defmodule RevixWeb.CheckinNewLive do
      |> assign(:place_loading, true)
      |> assign(:place_task_ref, task.ref)
      |> assign(:place_list_open, true)
+     |> assign(:place_coords, %{lat: lat, lon: lon})
      |> assign(
        :place_changeset,
        maybe_set_place_coords(socket.assigns.place_changeset, lat, lon)
@@ -99,10 +103,50 @@ defmodule RevixWeb.CheckinNewLive do
      socket
      |> assign(:place_results, db_results)
      |> assign(:place_list_open, true)
+     |> assign(:place_coords, %{lat: lat, lon: lon})
      |> assign(
        :place_changeset,
        maybe_set_place_coords(socket.assigns.place_changeset, lat, lon)
      )}
+  end
+
+  # Name search, available once a location is known. Unlike the nearby query,
+  # this matches any named OSM element — not just amenity/tourism/etc. — so
+  # places without those tags can still be checked in to. Clearing the query
+  # restores the nearby results.
+  def handle_event("search_places", %{"query" => query}, socket) do
+    query = String.trim(query)
+
+    if query == "" do
+      {:noreply,
+       socket
+       |> assign(:place_query, "")
+       |> assign(:place_results, socket.assigns.nearby_results)
+       |> assign(:place_search_error, false)}
+    else
+      case socket.assigns.place_coords do
+        nil ->
+          {:noreply, assign(socket, :place_query, query)}
+
+        %{lat: lat, lon: lon} ->
+          db_results = Places.search_nearby_db_by_name(lat, lon, query)
+
+          task =
+            Task.async(fn ->
+              {:osm_name_results, Places.search_nearby_osm_by_name(lat, lon, query), db_results,
+               query}
+            end)
+
+          {:noreply,
+           socket
+           |> assign(:place_query, query)
+           |> assign(:place_results, db_results)
+           |> assign(:place_loading, true)
+           |> assign(:place_task_ref, task.ref)
+           |> assign(:place_search_error, false)
+           |> assign(:place_list_open, true)}
+      end
+    end
   end
 
   def handle_event("set_defaults", %{"local_datetime" => dt, "timezone" => tz}, socket) do
@@ -375,12 +419,52 @@ defmodule RevixWeb.CheckinNewLive do
 
       socket =
         socket
-        |> assign(:place_results, merged)
+        |> assign(:nearby_results, merged)
         |> assign(:place_loading, false)
         |> assign(:place_search_error, search_error)
         |> assign(:place_task_ref, nil)
 
-      {:noreply, revalidate_selected_place(socket, db_results, osm_results)}
+      # While a name search is active, its results stay on screen.
+      socket =
+        if socket.assigns.place_query == "" do
+          socket
+          |> assign(:place_results, merged)
+          |> revalidate_selected_place(db_results, osm_results)
+        else
+          socket
+        end
+
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({ref, {:osm_name_results, osm_result, db_results, query}}, socket)
+      when is_reference(ref) do
+    if socket.assigns.place_task_ref == ref do
+      Process.demonitor(ref, [:flush])
+      {osm_results, search_error} = osm_results_and_error(osm_result)
+
+      socket =
+        socket
+        |> assign(:place_loading, false)
+        |> assign(:place_search_error, search_error)
+        |> assign(:place_task_ref, nil)
+
+      # Ignore stale results if the query changed again while in flight.
+      socket =
+        if socket.assigns.place_query == query do
+          merged = Places.merge_place_results(db_results, osm_results)
+
+          socket
+          |> assign(:place_results, merged)
+          |> revalidate_selected_place(db_results, osm_results)
+        else
+          socket
+        end
+
+      {:noreply, socket}
     else
       {:noreply, socket}
     end

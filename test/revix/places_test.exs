@@ -251,6 +251,45 @@ defmodule Revix.PlacesTest do
     end
   end
 
+  describe "search_nearby_db_by_name/3" do
+    test "returns only local places whose name matches, within the max radius" do
+      place =
+        place_fixture(%{
+          name: "Town Hall",
+          coordinates: %Geo.Point{coordinates: {-105.0, 40.0}, srid: 4326}
+        })
+
+      place_fixture(%{
+        name: "Unrelated Spot",
+        coordinates: %Geo.Point{coordinates: {-105.0, 40.0}, srid: 4326}
+      })
+
+      assert [result] = Places.search_nearby_db_by_name(40.0, -105.0, "hall")
+      assert result.id == place.id
+      assert result.source == :db
+      assert result.name == "Town Hall"
+    end
+
+    test "matches case-insensitively" do
+      place_fixture(%{
+        name: "Town Hall",
+        coordinates: %Geo.Point{coordinates: {-105.0, 40.0}, srid: 4326}
+      })
+
+      assert [_] = Places.search_nearby_db_by_name(40.0, -105.0, "TOWN")
+    end
+
+    test "excludes matching places outside the max nearby radius" do
+      place_fixture(%{
+        name: "Far Town Hall",
+        # ~85km from the search point
+        coordinates: %Geo.Point{coordinates: {-104.0, 40.0}, srid: 4326}
+      })
+
+      assert [] = Places.search_nearby_db_by_name(40.0, -105.0, "hall")
+    end
+  end
+
   describe "get_local_places_near/2" do
     test "returns nearby local places ordered by distance" do
       # Denver, CO
@@ -1518,6 +1557,24 @@ defmodule Revix.PlacesOsmSearchTest do
 
       assert {:ok, [%{name: "Corner Cafe", osm_type: :node, osm_id: 1}]} =
                Places.search_nearby_osm(40.0, -105.0, 100.0)
+    end
+  end
+
+  describe "search_nearby_osm_by_name/3" do
+    test "searches by name at the max nearby radius with no tag filter" do
+      stub_capturing_query()
+      assert {:ok, []} = Places.search_nearby_osm_by_name(40.0, -105.0, "café")
+
+      assert_received {:query, query}
+      assert query =~ ~s{nwr[name~"café",i](around:1000,40.0,-105.0);}
+      refute query =~ "amenity"
+      refute query =~ "tourism"
+    end
+
+    test "returns an error when Overpass fails" do
+      Req.Test.stub(:overpass, fn conn -> Plug.Conn.send_resp(conn, 504, "Gateway Timeout") end)
+
+      assert {:error, :osm_unavailable} = Places.search_nearby_osm_by_name(40.0, -105.0, "hall")
     end
   end
 end
