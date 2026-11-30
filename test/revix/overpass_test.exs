@@ -665,7 +665,7 @@ defmodule Revix.OverpassSearchTest do
       Overpass.search_by_name(40.0, -105.0, 1000, "café")
 
       assert_received {:query, query}
-      assert query =~ ~s{nwr[name~"café",i](around:1000,40.0,-105.0);}
+      assert query =~ ~s|nwr[~"^name(:.*)?$"~"café",i](around:1000,40.0,-105.0);|
 
       for tag_filter <- [
             "amenity",
@@ -688,10 +688,42 @@ defmodule Revix.OverpassSearchTest do
       Overpass.search_by_name(40.0, -105.0, 1000, ~s|a"b\c(d).|)
 
       assert_received {:query, query}
-      [_, rest] = String.split(query, ~s{name~"}, parts: 2)
-      [pattern, _] = String.split(rest, ~s{",i]}, parts: 2)
+      [_, rest] = String.split(query, ~s[~"^name(:.*)?$"~"], parts: 2)
+      [pattern, _] = String.split(rest, ~s|",i]|, parts: 2)
       assert pattern == Regex.escape("abc(d).")
       refute pattern =~ ~s{"}
+    end
+
+    test "matches name:<lang> tags too, so latin queries find non-latin names" do
+      stub_capturing_query()
+      Overpass.search_by_name(50.0, 14.0, 1000, "old town")
+
+      assert_received {:query, query}
+      assert query =~ ~s[~"^name(:.*)?$"~]
+      assert query =~ "old"
+    end
+
+    test "parses a non-latin name with its latin name:en as preferred name" do
+      Req.Test.stub(:overpass, fn conn ->
+        Req.Test.json(conn, %{
+          "elements" => [
+            %{
+              "type" => "node",
+              "id" => 5,
+              "lat" => 50.001,
+              "lon" => 14.001,
+              "tags" => %{
+                "name" => "Староместская площадь",
+                "name:en" => "Old Town Square"
+              }
+            }
+          ]
+        })
+      end)
+
+      assert {:ok, [result]} = Overpass.search_by_name(50.0, 14.0, 1000, "old town")
+      assert result.name == "Староместская площадь"
+      assert result.preferred_name == "Old Town Square"
     end
 
     test "parses named elements of any tag, including non-amenity ones" do
