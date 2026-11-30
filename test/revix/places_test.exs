@@ -1566,7 +1566,7 @@ defmodule Revix.PlacesOsmSearchTest do
       assert {:ok, []} = Places.search_nearby_osm_by_name(40.0, -105.0, "café")
 
       assert_received {:query, query}
-      assert query =~ ~s{nwr[name~"café",i](around:1000,40.0,-105.0);}
+      assert query =~ ~s|nwr[~"^name(:.*)?$"~"café",i](around:1000,40.0,-105.0);|
       refute query =~ "amenity"
       refute query =~ "tourism"
     end
