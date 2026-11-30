@@ -493,7 +493,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
         query = URI.decode_query(raw)["data"]
 
-        if query =~ "name~" do
+        if query =~ ~s[~"^name] do
           assert query =~ "town"
           refute query =~ "amenity"
 
@@ -533,6 +533,43 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert html =~ "Town Hall"
       assert html =~ "Matching"
       refute html =~ "Test OSM Cafe"
+    end
+
+    test "latin query finds a place whose name is cyrillic but has name:en", %{conn: conn} do
+      Req.Test.stub(:overpass, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        query = URI.decode_query(raw)["data"]
+
+        if query =~ ~s[~"^name] do
+          assert query =~ "old"
+
+          Req.Test.json(conn, %{
+            "elements" => [
+              %{
+                "type" => "node",
+                "id" => 901,
+                "lat" => 50.001,
+                "lon" => 14.001,
+                "tags" => %{
+                  "name" => "Староместская площадь",
+                  "name:en" => "Old Town Square"
+                }
+              }
+            ]
+          })
+        else
+          Req.Test.json(conn, %{"elements" => []})
+        end
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 50.0, lon: 14.0, accuracy: 100.0})
+      wait_for_place_search(view)
+
+      render_hook(view, "search_places", %{"query" => "old town"})
+      html = wait_for_place_search(view)
+      assert html =~ "Old Town Square"
     end
 
     test "name search filters the local DB results by name", %{conn: conn} do
@@ -591,7 +628,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
         query = URI.decode_query(raw)["data"]
 
-        if query =~ "name~" do
+        if query =~ ~s[~"^name] do
           Req.Test.json(conn, %{"elements" => []})
         else
           Req.Test.json(conn, %{
