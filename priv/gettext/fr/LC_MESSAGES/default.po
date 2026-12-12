@@ -1195,6 +1195,11 @@ msgstr "Personnes correspondantes"
 msgid "Matching tags"
 msgstr "Étiquettes correspondantes"
 
+#: lib/revix_web/live/checkin_new_live.html.heex:116
+#, elixir-autogen, elixir-format
+msgid "Matching “%{query}”"
+msgstr "Correspond à “%{query}”"
+
 #: lib/revix_web/controllers/credits_html/index.html.heex:63
 #, elixir-autogen, elixir-format
 msgid "Memory"
@@ -1274,6 +1279,11 @@ msgstr "Lieux à proximité"
 #, elixir-autogen, elixir-format
 msgid "Never used"
 msgstr "Jamais utilisé"
+
+#: lib/revix_web/live/checkin_new_live.html.heex:101
+#, elixir-autogen, elixir-format
+msgid "No places match “%{query}”."
+msgstr "Aucun lieu ne correspond à “%{query}”."
 
 #: lib/revix_web/live/checkin_new_live.html.heex:9
 #, elixir-autogen, elixir-format
@@ -1973,6 +1983,11 @@ msgstr "Ordonnanceurs"
 msgid "Search by name or URI..."
 msgstr "Rechercher par nom ou URI…"
 
+#: lib/revix_web/live/checkin_new_live.html.heex:59
+#, elixir-autogen, elixir-format
+msgid "Search by place Name"
+msgstr "Rechercher par nom de lieu"
+
 #: lib/revix_web/live/place_edit_live.html.heex:162
 #: lib/revix_web/live/place_new_live.html.heex:145
 #, elixir-autogen, elixir-format
@@ -1984,6 +1999,11 @@ msgstr "Rechercher à proximité"
 msgid "Search people"
 msgstr "Rechercher des personnes"
 
+#: lib/revix_web/live/checkin_new_live.html.heex:55
+#, elixir-autogen, elixir-format
+msgid "Search places by name"
+msgstr "Rechercher des lieux par nom"
+
 #: lib/revix_web/live/post_edit_live.html.heex:87
 #: lib/revix_web/live/post_new_live.html.heex:74
 #, elixir-autogen, elixir-format
@@ -1994,6 +2014,11 @@ msgstr "Rechercher des lieux…"
 #, elixir-autogen, elixir-format
 msgid "Searching OpenStreetMap…"
 msgstr "Recherche dans OpenStreetMap…"
+
+#: lib/revix_web/live/checkin_new_live.html.heex:71
+#, elixir-autogen, elixir-format
+msgid "Searching by name…"
+msgstr "Recherche par nom…"
 
 #: lib/revix_web/live/checkin_new_live.html.heex:53
 #: lib/revix_web/live/place_edit_live.html.heex:173
