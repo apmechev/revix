@@ -17,7 +17,7 @@ defmodule RevixWeb.PostEditLive do
   alias RevixWeb.Live.EntryDeletion
   alias RevixWeb.Live.PostPlaces
 
-  @editable_fields [:content, :name, :published_tz]
+  @editable_fields [:content, :name, :published_tz, :visibility]
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
