@@ -150,8 +150,7 @@ msgstr ""
 msgid "Actor"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:84
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:105
 msgid "Add it below."
 msgstr ""
 
@@ -324,8 +323,7 @@ msgid "Check-in"
 msgstr ""
 
 #: lib/revix_web/live/checkin_from_place_live.html.heex:25
-#: lib/revix_web/live/checkin_new_live.html.heex:172
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:197
 msgid "Check-in Details"
 msgstr ""
 
@@ -439,11 +437,10 @@ msgstr ""
 #: lib/revix_web/live/checkin_edit_live.html.heex:53
 #: lib/revix_web/live/checkin_edit_live.html.heex:57
 #: lib/revix_web/live/checkin_from_place_live.html.heex:30
-#: lib/revix_web/live/checkin_new_live.html.heex:177
+#: lib/revix_web/live/checkin_new_live.html.heex:202
 #: lib/revix_web/live/conversation_live.ex:557
 #: lib/revix_web/live/post_edit_live.html.heex:35
 #: lib/revix_web/live/post_new_live.html.heex:34
-#, elixir-autogen, elixir-format
 msgid "Content"
 msgstr ""
 
@@ -514,13 +511,11 @@ msgstr ""
 msgid "Couldn't post your reply."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:65
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:83
 msgid "Couldn't reach OpenStreetMap. Try Locate me again or enter the place manually."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:69
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:86
 msgid "Couldn't reach OpenStreetMap. Try Locate me again."
 msgstr ""
 
@@ -613,8 +608,7 @@ msgstr ""
 #: lib/revix_web/live/checkin_edit_live.html.heex:38
 #: lib/revix_web/live/checkin_edit_live.html.heex:42
 #: lib/revix_web/live/checkin_from_place_live.html.heex:37
-#: lib/revix_web/live/checkin_new_live.html.heex:184
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:209
 msgid "Date and Time"
 msgstr ""
 
@@ -877,8 +871,7 @@ msgstr ""
 msgid "Enter a full URL, starting with https://."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:144
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:169
 msgid "Enter manually..."
 msgstr ""
 
@@ -1130,9 +1123,8 @@ msgstr ""
 msgid "Loading more…"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:32
+#: lib/revix_web/live/checkin_new_live.html.heex:37
 #: lib/revix_web/live/place_new_live.html.heex:25
-#, elixir-autogen, elixir-format
 msgid "Locate me"
 msgstr ""
 
@@ -1195,8 +1187,7 @@ msgstr ""
 msgid "Matching tags"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:116
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:117
 msgid "Matching “%{query}”"
 msgstr ""
 
@@ -1268,10 +1259,9 @@ msgstr ""
 
 #: lib/revix_web/controllers/checkin_html/show.html.heex:103
 #: lib/revix_web/controllers/place_html/show.html.heex:96
-#: lib/revix_web/live/checkin_new_live.html.heex:93
+#: lib/revix_web/live/checkin_new_live.html.heex:116
 #: lib/revix_web/live/place_edit_live.html.heex:192
 #: lib/revix_web/live/place_new_live.html.heex:176
-#, elixir-autogen, elixir-format
 msgid "Nearby Places"
 msgstr ""
 
@@ -1280,13 +1270,11 @@ msgstr ""
 msgid "Never used"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:101
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:102
 msgid "No places match “%{query}”."
 msgstr ""
 
 #: lib/revix_web/live/checkin_new_live.html.heex:9
-#, elixir-autogen, elixir-format
 msgid "New Check-in"
 msgstr ""
 
@@ -1371,10 +1359,9 @@ msgstr ""
 msgid "No pings yet."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:82
+#: lib/revix_web/live/checkin_new_live.html.heex:100
 #: lib/revix_web/live/place_edit_live.html.heex:187
 #: lib/revix_web/live/place_new_live.html.heex:171
-#, elixir-autogen, elixir-format
 msgid "No places found nearby."
 msgstr ""
 
@@ -1466,8 +1453,7 @@ msgstr ""
 msgid "Oct"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:86
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:107
 msgid "Only contributors can add new places."
 msgstr ""
 
@@ -1580,8 +1566,7 @@ msgstr ""
 msgid "Pings"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:24
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:22
 msgid "Place"
 msgstr ""
 
@@ -1628,11 +1613,10 @@ msgstr ""
 #: lib/revix_web/controllers/place_controller.ex:32
 #: lib/revix_web/controllers/place_html/index.html.heex:9
 #: lib/revix_web/live/checkin_new_live.ex:466
-#: lib/revix_web/live/checkin_new_live.html.heex:43
+#: lib/revix_web/live/checkin_new_live.html.heex:63
 #: lib/revix_web/structured_data.ex:68
 #: lib/revix_web/structured_data.ex:180
 #: lib/revix_web/tag_page.ex:141
-#, elixir-autogen, elixir-format
 msgid "Places"
 msgstr ""
 
@@ -1739,17 +1723,15 @@ msgstr ""
 
 #: lib/revix_web/live/checkin_edit_live.html.heex:140
 #: lib/revix_web/live/checkin_from_place_live.html.heex:86
-#: lib/revix_web/live/checkin_new_live.html.heex:233
+#: lib/revix_web/live/checkin_new_live.html.heex:251
 #: lib/revix_web/live/post_edit_live.html.heex:183
 #: lib/revix_web/live/post_new_live.html.heex:134
-#, elixir-autogen, elixir-format
 msgid "Publish"
 msgstr ""
 
 #: lib/revix_web/live/checkin_edit_live.html.heex:137
 #: lib/revix_web/live/checkin_from_place_live.html.heex:83
-#: lib/revix_web/live/checkin_new_live.html.heex:230
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:255
 msgid "Publish this check-in?"
 msgstr ""
 
@@ -1761,10 +1743,9 @@ msgstr ""
 
 #: lib/revix_web/live/checkin_edit_live.html.heex:144
 #: lib/revix_web/live/checkin_from_place_live.html.heex:90
-#: lib/revix_web/live/checkin_new_live.html.heex:237
+#: lib/revix_web/live/checkin_new_live.html.heex:263
 #: lib/revix_web/live/post_edit_live.html.heex:187
 #: lib/revix_web/live/post_new_live.html.heex:138
-#, elixir-autogen, elixir-format
 msgid "Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft."
 msgstr ""
 
@@ -1983,8 +1964,7 @@ msgstr ""
 msgid "Search by name or URI..."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:59
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:49
 msgid "Search by place Name"
 msgstr ""
 
@@ -1999,8 +1979,7 @@ msgstr ""
 msgid "Search people"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:55
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:50
 msgid "Search places by name"
 msgstr ""
 
@@ -2015,15 +1994,13 @@ msgstr ""
 msgid "Searching OpenStreetMap…"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:71
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:72
 msgid "Searching by name…"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:53
+#: lib/revix_web/live/checkin_new_live.html.heex:71
 #: lib/revix_web/live/place_edit_live.html.heex:173
 #: lib/revix_web/live/place_new_live.html.heex:155
-#, elixir-autogen, elixir-format
 msgid "Searching for nearby places…"
 msgstr ""
 
@@ -2032,8 +2009,7 @@ msgstr ""
 msgid "Select nearby places to merge into %{place}. Their check-ins, posts, and trace waypoints will be reassigned to this place, and the selected places will be deleted. This action cannot be undone."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:163
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:189
 msgid "Selected:"
 msgstr ""
 
@@ -2447,12 +2423,11 @@ msgstr ""
 
 #: lib/revix_web/live/checkin_edit_live.html.heex:47
 #: lib/revix_web/live/checkin_from_place_live.html.heex:43
-#: lib/revix_web/live/checkin_new_live.html.heex:190
+#: lib/revix_web/live/checkin_new_live.html.heex:215
 #: lib/revix_web/live/post_edit_live.html.heex:43
 #: lib/revix_web/live/post_new_live.html.heex:41
 #: lib/revix_web/live/trace_edit_live.html.heex:25
 #: lib/revix_web/live/trace_new_live.html.heex:25
-#, elixir-autogen, elixir-format
 msgid "Time Zone"
 msgstr ""
 
@@ -3177,10 +3152,9 @@ msgstr ""
 msgid "Choose a GPX file to upload."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:100
+#: lib/revix_web/live/checkin_new_live.html.heex:125
 #: lib/revix_web/live/place_edit_live.html.heex:199
 #: lib/revix_web/live/place_new_live.html.heex:183
-#, elixir-autogen, elixir-format
 msgid "Collapse place list"
 msgstr ""
 
@@ -3204,10 +3178,9 @@ msgstr ""
 msgid "Everything tagged “%{tag}” on %{site}."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:101
+#: lib/revix_web/live/checkin_new_live.html.heex:126
 #: lib/revix_web/live/place_edit_live.html.heex:200
 #: lib/revix_web/live/place_new_live.html.heex:184
-#, elixir-autogen, elixir-format
 msgid "Expand place list"
 msgstr ""
 
@@ -3471,8 +3444,7 @@ msgstr ""
 msgid "To see sent emails, visit %{mailbox}."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.html.heex:38
-#, elixir-autogen, elixir-format
+#: lib/revix_web/live/checkin_new_live.html.heex:58
 msgid "You can also find the place in %{places} and check in from its page."
 msgstr ""
 

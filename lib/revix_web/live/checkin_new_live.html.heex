@@ -29,8 +29,28 @@
               id="locate-btn"
               class="btn btn-outline"
             >
-              <.icon name="hero-map-pin" class="w-4 h-4" /> {gettext("Locate me")}
+              <%= if @place_loading do %>
+                <span class="loading loading-spinner loading-sm"></span>
+              <% else %>
+                <.icon name="hero-map-pin" class="w-4 h-4" />
+              <% end %>
+              {gettext("Locate me")}
             </button>
+            <%!-- Name search — available once a location is known. Matches any
+            named OSM element, not just amenity/tourism/etc.-tagged ones. --%>
+            <div :if={@place_searched} class="flex-1">
+              <input
+                type="search"
+                id="place-name-search"
+                name="query"
+                value={@place_query}
+                phx-change="search_places"
+                phx-debounce="500"
+                placeholder={gettext("Search by place Name")}
+                aria-label={gettext("Search places by name")}
+                class="input w-full"
+              />
+            </div>
             <span id="locate-status" class="text-sm text-base-content/70" aria-live="polite"></span>
           </div>
           <p id="locate-fallback" class="text-sm mb-4" hidden>
@@ -45,31 +65,12 @@
             </.sentence>
           </p>
 
-          <%!-- Name search — available once a location is known. Matches any
-          named OSM element, not just amenity/tourism/etc.-tagged ones. --%>
-          <div :if={@place_searched} class="mb-4">
-            <.input
-              type="search"
-              id="place-name-search"
-              name="query"
-              label={gettext("Search places by name")}
-              value={@place_query}
-              phx-change="search_places"
-              phx-debounce="500"
-              placeholder={gettext("Search by place Name")}
-            />
-          </div>
-
-          <%!-- Loading spinner while OSM results are being fetched --%>
-          <div
-            :if={@place_loading}
-            class="mb-4 flex items-center gap-2 text-sm text-base-content/70"
-          >
-            <span class="loading loading-spinner loading-sm"></span>
+          <%!-- Background search in progress — the spinner sits inside the Locate button --%>
+          <p :if={@place_loading} class="mb-4 text-sm text-base-content/70">
             {if @place_query == "",
               do: gettext("Searching for nearby places…"),
               else: gettext("Searching by name…")}
-          </div>
+          </p>
 
           <%!-- OSM search failed — distinct from a successful empty search --%>
           <div
