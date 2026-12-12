@@ -47,8 +47,7 @@ export function createPlaceSearchHook() {
       const requestPosition = ({onSuccess, onError}) => {
         navigator.geolocation.getCurrentPosition(
           ({coords: {latitude, longitude, accuracy}}) => {
-            locatedCoords = {latitude, longitude, accuracy}
-            onSuccess(locatedCoords)
+            onSuccess({latitude, longitude, accuracy})
           },
           (err) => {
             locateStatus.textContent = `Error: ${err.message}`
@@ -100,6 +99,9 @@ export function createPlaceSearchHook() {
           locateStatus.textContent = "Locating..."
           requestPosition({
             onSuccess: ({latitude, longitude, accuracy}) => {
+              // Only the automatic request caches the position for the
+              // button press; a manual locate always asks again.
+              locatedCoords = {latitude, longitude, accuracy}
               locateStatus.textContent = `Located (±${Math.round(accuracy)}m)`
               this.pushEvent("auto_locate", {lat: latitude, lon: longitude, accuracy})
             }
