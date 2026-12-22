@@ -319,7 +319,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
 
       html = render_hook(view, "auto_locate", %{lat: "bad", lon: "data", accuracy: "oops"})
 
-      assert html =~ "New Checkin"
+      assert html =~ "New Check-in"
     end
 
     test "locate after auto_locate still searches OSM and merges results", %{conn: conn} do

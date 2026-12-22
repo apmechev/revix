@@ -218,6 +218,7 @@ defmodule RevixWeb.LayoutsTest do
              "Traces",
              "Following",
              "Profile",
+             "Checkin",
              "Notifications",
              "Pings",
              "Fetch",
@@ -249,6 +250,7 @@ defmodule RevixWeb.LayoutsTest do
 
     assert menu_group(doc, "Settings") == [
              {"/people/settings", "Profile"},
+             {"/settings/checkin", "Checkin"},
              {"/settings/notifications", "Notifications"}
            ]
   end
@@ -260,6 +262,7 @@ defmodule RevixWeb.LayoutsTest do
 
       assert menu_group(doc, "Settings") == [
                {"/people/settings", "Profile"},
+               {"/settings/checkin", "Checkin"},
                {"/settings/notifications", "Notifications"}
              ]
     end

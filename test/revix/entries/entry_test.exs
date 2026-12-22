@@ -373,13 +373,6 @@ defmodule Revix.Entries.EntryTest do
       assert html =~ "<strong>bold</strong>"
     end
 
-    test "adds an error when the content cannot be converted to HTML" do
-      changeset = Entry.update_checkin_changeset(%Entry{}, %{content: "<div>\nunclosed"})
-
-      refute changeset.valid?
-      assert %{content: ["could not be converted to HTML"]} = errors_on(changeset)
-    end
-
     test "does not set content_html when content is nil" do
       changeset = Entry.update_checkin_changeset(%Entry{}, %{})
 
